@@ -42,6 +42,7 @@ struct Deck: View {
     var plain: Bool { lock || rendering != .fullColor }
     var ink: Color { plain ? .primary : .white }
     var quick: Key { config.quick.key }
+    var compact: Bool { config.density == .compact }
     var gap: CGFloat { lock ? 2 : 5 }
     var largePortrait: Bool {
         if #available(iOS 27.0, *) { return family == .systemExtraLargePortrait }
@@ -50,7 +51,7 @@ struct Deck: View {
     var iconSize: CGFloat {
         if lock { return layout == .lock || layout == .sound ? 21 : 16 }
         if largePortrait { return 31 }
-        if family == .systemSmall { return layout == .movie ? 21 : 25 }
+        if family == .systemSmall { return compact ? 21 : 25 }
         return family == .systemLarge ? 27 : 25
     }
     var circle: Key {
@@ -110,21 +111,26 @@ struct Deck: View {
                     row([.quieter,quick,quick == .play ? .mute : .play,.louder],accent:quick)
                 }
             case .systemSmall:
-                if layout == .movie {
+                if compact {
                     six
                 } else {
                     row([.quieter,.louder])
                     row([quick, quick == .play ? .mute : .play],accent:quick)
                 }
             case .systemMedium:
-                if layout == .full { eight } else { six }
+                if compact { eight } else { six }
             default:
                 row([.back,.up,.home])
                 row([.left,.ok,.right],accent:.ok)
                 row([.menu,.down,.settings])
-                if largePortrait { row([.previous,.captions,.audio,.next]) }
-                row([.rewind,.play,.forward],accent:.play)
-                row([.quieter,quick == .play ? .mute : quick,.louder],accent:quick)
+                if compact && !largePortrait {
+                    row([.previous,.rewind,.play,.forward,.next],accent:.play)
+                    row([.quieter,.captions,.mute,.audio,.louder],accent:.mute)
+                } else {
+                    if largePortrait { row([.previous,.captions,.audio,.next]) }
+                    row([.rewind,.play,.forward],accent:.play)
+                    row([.quieter,quick == .play ? .mute : quick,.louder],accent:quick)
+                }
             }
         }
         .padding(.horizontal, lock ? 0 : 9)
@@ -140,14 +146,14 @@ struct Deck: View {
     }
 }
 
-// Keep independent kinds and explicit families for the widget gallery.
+// Only the primary kind can occupy Home Screen space. Accessory layouts stay under the clock.
 struct MoviePanel: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind:"Kadr.Six.v2", intent:Settings.self, provider:Provider()) { snapshot in
             Deck(layout:.movie,config:snapshot.config)
         }.configurationDisplayName("Кино · 6 кнопок")
          .description("Громкость, пауза, перемотка и быстрая кнопка.")
-         .supportedFamilies([.systemSmall,.systemMedium,.accessoryRectangular]).contentMarginsDisabled()
+         .supportedFamilies([.accessoryRectangular]).contentMarginsDisabled()
     }
 }
 struct FullPanel: Widget {
@@ -156,7 +162,7 @@ struct FullPanel: Widget {
             Deck(layout:.full,config:snapshot.config)
         }.configurationDisplayName("Пульт · 8 кнопок")
          .description("Звук, плеер, возврат и домашний экран.")
-         .supportedFamilies([.systemMedium,.accessoryRectangular]).contentMarginsDisabled()
+         .supportedFamilies([.accessoryRectangular]).contentMarginsDisabled()
     }
 }
 struct LockPanel: Widget {
@@ -174,7 +180,7 @@ struct SoundPanel: Widget {
             Deck(layout:.sound,config:snapshot.config)
         }.configurationDisplayName("Б · Перемотка и возврат")
          .description("Под часами поставьте рядом с панелью А.")
-         .supportedFamilies([.systemSmall,.systemMedium,.systemLarge,.accessoryRectangular]).contentMarginsDisabled()
+         .supportedFamilies([.accessoryRectangular]).contentMarginsDisabled()
     }
 }
 struct NavigationPanel: Widget {
@@ -184,10 +190,10 @@ struct NavigationPanel: Widget {
         return result
     }
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind:"Kadr.Navigation.v2", intent:Settings.self, provider:Provider()) { snapshot in
+        AppIntentConfiguration(kind:"Kadr.Home.v3", intent:Settings.self, provider:Provider()) { snapshot in
             Deck(layout:.main,config:snapshot.config)
-        }.configurationDisplayName("Пульт ТВ · крупные кнопки")
-         .description("Стрелки, выбор, меню, громкость и управление фильмом.")
+        }.configurationDisplayName("Пульт ТВ · все размеры")
+         .description("Выберите размер. В настройках можно увеличить кнопки или добавить команды.")
          .supportedFamilies(sizes).contentMarginsDisabled()
     }
 }

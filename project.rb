@@ -8,8 +8,8 @@ def setup(project, name, kind, id, files)
     s['PRODUCT_BUNDLE_IDENTIFIER'] = id
     s['TARGETED_DEVICE_FAMILY'] = '1'
     s['SWIFT_VERSION'] = '5.0'
-    s['MARKETING_VERSION'] = '1.6.0'
-    s['CURRENT_PROJECT_VERSION'] = '9'
+    s['MARKETING_VERSION'] = '1.6.1'
+    s['CURRENT_PROJECT_VERSION'] = '10'
     s['CODE_SIGNING_ALLOWED'] = 'NO'
     s['GENERATE_INFOPLIST_FILE'] = 'YES'
     s['SWIFT_EMIT_LOC_STRINGS'] = 'YES'
@@ -23,9 +23,36 @@ def setup(project, name, kind, id, files)
       s['APPLICATION_EXTENSION_API_ONLY'] = 'YES'
       s['INFOPLIST_FILE'] = 'Widget.plist'
     end
+    if ENV['SIM_TEST']
+      s.delete('OTHER_LDFLAGS')
+      s.delete('SWIFT_OBJC_BRIDGING_HEADER')
+      s.delete('CODE_SIGNING_ALLOWED')
+      s['INFOPLIST_KEY_UIApplicationSceneManifest_Generation']='YES' if kind == :application
+      s['INFOPLIST_KEY_UILaunchScreen_Generation']='YES' if kind == :application
+    end
   end
+  target
 end
 base = 'app.kadr.personal.remote'
-setup(project,'KadrRemoteTV',:application,base,['Host/main.swift','Shared/Press.swift'])
-setup(project,'KadrWidgets',:app_extension,base+'.widgets',Dir['Widgets/*.swift']+['Shared/Press.swift'])
+simulation = ENV['SIM_TEST']
+host = setup(project,'KadrRemoteTV',:application,base,simulation ? ['Simulator/TestApp.swift'] : ['Host/main.swift','Shared/Press.swift'])
+ext = setup(project,'KadrWidgets',:app_extension,base+'.widgets',Dir['Widgets/*.swift']+['Shared/Press.swift'])
+if simulation
+  host.add_dependency(ext)
+  phase = host.new_copy_files_build_phase('Embed App Extensions')
+  phase.symbol_dst_subfolder_spec = :plug_ins
+  phase.add_file_reference(ext.product_reference)
+  tests = project.new_target(:ui_test_bundle,'HomeTests',:ios,'17.0')
+  tests.add_dependency(host)
+  tests.source_build_phase.add_file_reference(project.main_group.new_file('Simulator/Home.swift'))
+  tests.build_configurations.each do |c|
+    c.build_settings.merge!({'TEST_TARGET_NAME'=>'KadrRemoteTV','SWIFT_VERSION'=>'5.0',
+      'GENERATE_INFOPLIST_FILE'=>'YES','PRODUCT_BUNDLE_IDENTIFIER'=>base+'.uitests'})
+  end
+  scheme = Xcodeproj::XCScheme.new
+  scheme.add_build_target(host)
+  scheme.add_test_target(tests)
+  scheme.set_launch_target(host)
+  scheme.save_as(project.path,'Home',true)
+end
 project.save

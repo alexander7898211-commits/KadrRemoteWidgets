@@ -55,7 +55,15 @@ enum Increment: String, AppEnum {
     ]
     var count: Int { self == .one ? 1 : (self == .two ? 2 : 3) }
 }
+enum Density: String, AppEnum {
+    case spacious, compact
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Кнопки"
+    static var caseDisplayRepresentations: [Density: DisplayRepresentation] = [
+        .spacious: "Крупнее", .compact: "Больше команд"
+    ]
+}
 struct Settings: WidgetConfigurationIntent {
+    @Parameter(title: "На экране «Домой»", default: .spacious) var density: Density
     static var title: LocalizedStringResource = "Настроить пульт"
     @Parameter(title: "Шаг громкости", default: .one) var step: Increment
     @Parameter(title: "Быстрая кнопка", default: .mute) var quick: Favorite

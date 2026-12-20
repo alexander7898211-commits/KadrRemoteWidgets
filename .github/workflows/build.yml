@@ -17,3 +17,11 @@ jobs:
           name: Widgets
           path: Widgets.zip
           retention-days: 2
+      - name: Check icon menu on iOS 27
+        run: bash Simulator/verify.sh
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: Simulator
+          path: proof/
+          retention-days: 1
