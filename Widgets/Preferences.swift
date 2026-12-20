@@ -1,0 +1,61 @@
+import AppIntents
+import WidgetKit
+import SwiftUI
+
+enum Finish: String, AppEnum {
+    case coral, ice, mint, mono
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Оформление"
+    static var caseDisplayRepresentations: [Finish: DisplayRepresentation] = [
+        .coral: "Коралл", .ice: "Лёд", .mint: "Мята", .mono: "Графит"
+    ]
+    var tint: Color {
+        switch self {
+        case .coral: return Color(red: 1, green: 0.39, blue: 0.32)
+        case .ice: return Color(red: 0.39, green: 0.71, blue: 1)
+        case .mint: return Color(red: 0.31, green: 0.88, blue: 0.73)
+        case .mono: return .white
+        }
+    }
+}
+
+enum Favorite: String, AppEnum {
+    case mute, pause, home, back
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Быстрая кнопка"
+    static var caseDisplayRepresentations: [Favorite: DisplayRepresentation] = [
+        .mute: "Без звука", .pause: "Пуск / пауза", .home: "Домой", .back: "Назад"
+    ]
+    var key: Key {
+        switch self {
+        case .mute: return .mute
+        case .pause: return .play
+        case .home: return .home
+        case .back: return .back
+        }
+    }
+}
+enum Increment: String, AppEnum {
+    case one, two, three
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Шаг громкости"
+    static var caseDisplayRepresentations: [Increment: DisplayRepresentation] = [
+        .one: "1 деление", .two: "2 деления", .three: "3 деления"
+    ]
+    var count: Int { self == .one ? 1 : (self == .two ? 2 : 3) }
+}
+struct Settings: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Настроить пульт"
+    @Parameter(title: "Шаг громкости", default: .one) var step: Increment
+    @Parameter(title: "Быстрая кнопка", default: .mute) var quick: Favorite
+    @Parameter(title: "Оформление главного экрана", default: .coral) var finish: Finish
+    @Parameter(title: "Открывать пульт при нажатии", default: false) var open: Bool
+}
+struct Snapshot: TimelineEntry {
+    let date = Date()
+    let config: Settings
+}
+struct Provider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> Snapshot { Snapshot(config: Settings()) }
+    func snapshot(for configuration: Settings, in context: Context) async -> Snapshot { Snapshot(config: configuration) }
+    func timeline(for configuration: Settings, in context: Context) async -> Timeline<Snapshot> {
+        Timeline(entries: [Snapshot(config: configuration)], policy: .never)
+    }
+}
