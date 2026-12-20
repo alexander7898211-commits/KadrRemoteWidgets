@@ -108,27 +108,43 @@ struct Deck: View {
     }
 }
 
-struct Panel: Widget {
-    let layout: Layout
-    let family: WidgetFamily
-    let name: LocalizedStringKey
-    let hint: LocalizedStringKey
+@MainActor
+private func panel(_ layout: Layout, _ family: WidgetFamily, _ name: LocalizedStringKey,
+                   _ hint: LocalizedStringKey) -> some WidgetConfiguration {
+    AppIntentConfiguration(kind:"Kadr." + layout.rawValue, intent:Settings.self, provider:Provider()) { entry in
+        Deck(layout:layout,config:entry.config)
+    }
+    .configurationDisplayName(name)
+    .description(hint)
+    .supportedFamilies([family])
+    .contentMarginsDisabled()
+}
+struct LockPanel: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind:"Kadr." + layout.rawValue, intent:Settings.self, provider:Provider()) { entry in
-            Deck(layout:layout,config:entry.config)
-        }
-        .configurationDisplayName(name)
-        .description(hint)
-        .supportedFamilies([family])
-        .contentMarginsDisabled()
+        panel(.lock,.accessoryRectangular,"Звук на экране блокировки","Тише, быстрая кнопка и громче.")
+    }
+}
+struct SoundPanel: Widget {
+    var body: some WidgetConfiguration {
+        panel(.sound,.systemSmall,"Звук","Громкость телевизора и любимая кнопка.")
+    }
+}
+struct MoviePanel: Widget {
+    var body: some WidgetConfiguration {
+        panel(.movie,.systemMedium,"Кинопульт","Громкость, пауза и перемотка.")
+    }
+}
+struct FullPanel: Widget {
+    var body: some WidgetConfiguration {
+        panel(.full,.systemLarge,"Пульт","Стрелки, выбор, яркость, воспроизведение и громкость.")
     }
 }
 @main
 struct RemoteWidgets: WidgetBundle {
     var body: some Widget {
-        Panel(layout:.lock, family:.accessoryRectangular, name:"Звук на экране блокировки", hint:"Тише, быстрая кнопка и громче.")
-        Panel(layout:.sound, family:.systemSmall, name:"Звук", hint:"Громкость телевизора и любимая кнопка.")
-        Panel(layout:.movie, family:.systemMedium, name:"Кинопульт", hint:"Громкость, пауза и перемотка.")
-        Panel(layout:.full, family:.systemLarge, name:"Пульт", hint:"Стрелки, выбор, яркость, воспроизведение и громкость.")
+        LockPanel()
+        SoundPanel()
+        MoviePanel()
+        FullPanel()
     }
 }
