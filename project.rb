@@ -8,8 +8,8 @@ def setup(project, name, kind, id, files)
     s['PRODUCT_BUNDLE_IDENTIFIER'] = id
     s['TARGETED_DEVICE_FAMILY'] = '1'
     s['SWIFT_VERSION'] = '5.0'
-    s['MARKETING_VERSION'] = '1.4.0'
-    s['CURRENT_PROJECT_VERSION'] = '7'
+    s['MARKETING_VERSION'] = '1.5.0'
+    s['CURRENT_PROJECT_VERSION'] = '8'
     s['CODE_SIGNING_ALLOWED'] = 'NO'
     s['GENERATE_INFOPLIST_FILE'] = 'YES'
     s['SWIFT_EMIT_LOC_STRINGS'] = 'YES'

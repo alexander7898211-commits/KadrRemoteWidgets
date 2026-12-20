@@ -54,19 +54,17 @@ struct Deck: View {
         let n = key == .quieter || key == .louder ? config.step.count : 1
         let label = Image(systemName: key.description.0)
             .symbolRenderingMode(.monochrome)
-            .font(.system(size: lock ? 17 : 19, weight: .semibold))
+            .font(.system(size: lock ? (layout == .lock ? 17 : 14) : 19, weight: .semibold))
             .foregroundStyle(hot && !plain ? Color.black : ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(hot && !plain ? color : ink.opacity(hot ? 0.26 : 0.105),
-                        in: RoundedRectangle(cornerRadius: lock ? 12 : 16, style: .continuous))
+                        in: RoundedRectangle(cornerRadius: lock ? 9 : 16, style: .continuous))
             .contentShape(Rectangle())
         return Group {
-            if config.open && family == .accessoryCircular {
+            if family == .accessoryCircular {
                 label.widgetURL(URL(string:"kadrhandset://key/\(key.rawValue)/\(n)"))
-            } else if config.open {
-                Link(destination: URL(string:"kadrhandset://key/\(key.rawValue)/\(n)")!) { label }
             } else {
-                Button(intent: RemotePress(key.rawValue,n)) { label }.buttonStyle(.plain)
+                Link(destination: URL(string:"kadrhandset://key/\(key.rawValue)/\(n)")!) { label }
             }
         }
         .accessibilityLabel(Text(key.description.1))
@@ -87,6 +85,14 @@ struct Deck: View {
         }
         .font(.system(size: 13, weight:.medium, design:.rounded)).foregroundStyle(ink)
     }
+    @ViewBuilder private var six: some View {
+        row([.rewind,.play,.forward],accent:.play)
+        row([.quieter,quick == .play ? .mute : quick,.louder],accent:quick)
+    }
+    @ViewBuilder private var eight: some View {
+        row([.back,.rewind,.forward,.home])
+        row([.quieter,quick == .play ? .mute : quick,.play,.louder],accent:.play)
+    }
     var body: some View {
         VStack(spacing: gap) {
             switch family {
@@ -94,24 +100,24 @@ struct Deck: View {
                 key(circle,hot:true)
             case .accessoryRectangular:
                 if layout == .movie {
-                    row([.quieter,.rewind,.forward,.louder])
+                    six
                 } else if layout == .full {
-                    row([.quieter,.back,.home,.louder])
+                    eight
                 } else {
                     row([.quieter,quick,quick == .play ? .mute : .play,.louder],accent:quick)
                 }
-            case .systemSmall:
-                heading(layout == .movie ? "Кино" : "Пульт")
-                row([.quieter,.louder])
-                row([quick, quick == .play ? .mute : .play],accent:quick)
-            case .systemMedium:
-                heading(layout == .full ? "Навигация" : "Кинопульт")
-                if layout == .full {
-                    row([.left,.up,.ok,.down,.right],accent:.ok)
+            case .systemSmall, .systemMedium:
+                if layout == .movie {
+                    heading("Кино · 6")
+                    six
+                } else if layout == .full {
+                    heading("Пульт · 8")
+                    eight
                 } else {
-                    row([.previous,.rewind,.play,.forward,.next],accent:.play)
+                    heading("Звук")
+                    row([.quieter,.louder])
+                    row([quick, quick == .play ? .mute : .play],accent:quick)
                 }
-                row([.quieter,quick == .back ? .mute : .back,quick,quick == .home ? .settings : .home,.louder],accent:quick)
             default:
                 heading("Пульт")
                 row([.back,.up,.home])
@@ -122,7 +128,7 @@ struct Deck: View {
             }
         }
         .padding(.horizontal, lock ? 1 : 14)
-        .padding(.vertical, lock ? 3 : 13)
+        .padding(.vertical, lock ? 1 : 13)
         .containerBackground(for: .widget) {
             if !lock {
                 ZStack {
@@ -134,43 +140,59 @@ struct Deck: View {
     }
 }
 
-@MainActor
-private func panel(_ layout: Layout, _ families: [WidgetFamily], _ name: LocalizedStringKey,
-                   _ hint: LocalizedStringKey) -> some WidgetConfiguration {
-    AppIntentConfiguration(kind:"Kadr." + layout.rawValue, intent:Settings.self, provider:Provider()) { entry in
-        Deck(layout:layout,config:entry.config)
-    }
-    .configurationDisplayName(name)
-    .description(hint)
-    .supportedFamilies(families)
-    .contentMarginsDisabled()
-}
-struct LockPanel: Widget {
-    var body: some WidgetConfiguration {
-        panel(.lock,[.accessoryCircular,.accessoryRectangular],"Пульт под часами","Круглая кнопка на выбор или ряд с громкостью и паузой.")
-    }
-}
-struct SoundPanel: Widget {
-    var body: some WidgetConfiguration {
-        panel(.sound,[.systemSmall,.systemMedium,.systemLarge],"Пульт ТВ","Громкость, плеер и навигация. Выберите размер.")
-    }
-}
+// Keep independent kinds and explicit families for the widget gallery.
 struct MoviePanel: Widget {
     var body: some WidgetConfiguration {
-        panel(.movie,[.systemMedium,.systemSmall,.systemLarge,.accessoryRectangular],"Кинопульт","Громкость, пауза и перемотка.")
+        AppIntentConfiguration(kind:"Kadr.Six.v2", intent:Settings.self, provider:Provider()) { snapshot in
+            Deck(layout:.movie,config:snapshot.config)
+        }.configurationDisplayName("Кино · 6 кнопок")
+         .description("Громкость, пауза, перемотка и быстрая кнопка.")
+         .supportedFamilies([.systemSmall,.systemMedium,.accessoryRectangular]).contentMarginsDisabled()
     }
 }
 struct FullPanel: Widget {
     var body: some WidgetConfiguration {
-        panel(.full,[.systemLarge,.systemMedium,.systemSmall,.accessoryRectangular],"Навигация","Стрелки, выбор, настройки ТВ и громкость.")
+        AppIntentConfiguration(kind:"Kadr.Eight.v2", intent:Settings.self, provider:Provider()) { snapshot in
+            Deck(layout:.full,config:snapshot.config)
+        }.configurationDisplayName("Пульт · 8 кнопок")
+         .description("Звук, плеер, возврат и домашний экран.")
+         .supportedFamilies([.systemMedium,.accessoryRectangular]).contentMarginsDisabled()
+    }
+}
+struct LockPanel: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind:"Kadr.lock", intent:Settings.self, provider:Provider()) { snapshot in
+            Deck(layout:.lock,config:snapshot.config)
+        }.configurationDisplayName("Пульт · 1 или 4 кнопки")
+         .description("Одна назначаемая кнопка или компактный ряд.")
+         .supportedFamilies([.accessoryCircular,.accessoryRectangular]).contentMarginsDisabled()
+    }
+}
+struct SoundPanel: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind:"Kadr.sound", intent:Settings.self, provider:Provider()) { snapshot in
+            Deck(layout:.sound,config:snapshot.config)
+        }.configurationDisplayName("Громкость")
+         .description("Громкость и пауза. Увеличьте для полной навигации.")
+         .supportedFamilies([.systemSmall,.systemMedium,.systemLarge]).contentMarginsDisabled()
+    }
+}
+struct NavigationPanel: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind:"Kadr.Navigation.v2", intent:Settings.self, provider:Provider()) { snapshot in
+            Deck(layout:.full,config:snapshot.config)
+        }.configurationDisplayName("Большой пульт · 19 кнопок")
+         .description("Стрелки, выбор, меню, громкость и управление фильмом.")
+         .supportedFamilies([.systemLarge]).contentMarginsDisabled()
     }
 }
 @main
 struct RemoteWidgets: WidgetBundle {
     var body: some Widget {
+        NavigationPanel()
+        FullPanel()
+        MoviePanel()
         LockPanel()
         SoundPanel()
-        MoviePanel()
-        FullPanel()
     }
 }

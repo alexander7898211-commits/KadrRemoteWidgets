@@ -61,7 +61,6 @@ struct Settings: WidgetConfigurationIntent {
     @Parameter(title: "Быстрая кнопка", default: .mute) var quick: Favorite
     @Parameter(title: "Круглая кнопка под часами", default: .louder) var circle: RoundAction
     @Parameter(title: "Оформление главного экрана", default: .coral) var finish: Finish
-    @Parameter(title: "Открывать пульт при нажатии", default: false) var open: Bool
 }
 struct Snapshot: TimelineEntry {
     let date = Date()
