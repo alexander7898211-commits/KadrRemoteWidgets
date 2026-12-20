@@ -1,5 +1,5 @@
 #!/bin/bash
-set -euo pipefail
+set -euxo pipefail
 export DEVELOPER_DIR="$(ls -d /Applications/Xcode_*.app | grep -E 'Xcode_[0-9]+(\.[0-9]+)*\.app' | sort -V | tail -1)/Contents/Developer"
 xcodebuild -version
 SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
@@ -12,6 +12,7 @@ ruby project.rb
 xcodebuild -project Widgets.xcodeproj -alltargets -configuration Release -sdk iphoneos \
     ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CONFIGURATION_BUILD_DIR="$PWD/out" CODE_SIGNING_ALLOWED=NO build
 mkdir -p package
+ls -R out/*.app out/*.appex
 for bundle in KadrRemoteTV.app KadrWidgets.appex; do
   test -s "out/$bundle/Metadata.appintents/extract.actionsdata"
   plutil -p "out/$bundle/Info.plist"
