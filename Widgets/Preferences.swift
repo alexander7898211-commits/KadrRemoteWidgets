@@ -19,10 +19,12 @@ enum Finish: String, AppEnum {
 }
 
 enum Favorite: String, AppEnum {
-    case mute, pause, home, back
+    case mute, pause, home, back, captions, audio, settings, previous, next
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Быстрая кнопка"
     static var caseDisplayRepresentations: [Favorite: DisplayRepresentation] = [
-        .mute: "Без звука", .pause: "Пуск / пауза", .home: "Домой", .back: "Назад"
+        .mute: "Без звука", .pause: "Пуск / пауза", .home: "Домой", .back: "Назад",
+        .captions: "Субтитры", .audio: "Аудиодорожка", .settings: "Настройки ТВ",
+        .previous: "Предыдущий трек", .next: "Следующий трек"
     ]
     var key: Key {
         switch self {
@@ -30,8 +32,20 @@ enum Favorite: String, AppEnum {
         case .pause: return .play
         case .home: return .home
         case .back: return .back
+        case .captions: return .captions
+        case .audio: return .audio
+        case .settings: return .settings
+        case .previous: return .previous
+        case .next: return .next
         }
     }
+}
+enum RoundAction: String, AppEnum {
+    case quieter, louder, favorite
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Круглая кнопка"
+    static var caseDisplayRepresentations: [RoundAction: DisplayRepresentation] = [
+        .quieter: "Тише", .louder: "Громче", .favorite: "Быстрая кнопка"
+    ]
 }
 enum Increment: String, AppEnum {
     case one, two, three
@@ -45,6 +59,7 @@ struct Settings: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Настроить пульт"
     @Parameter(title: "Шаг громкости", default: .one) var step: Increment
     @Parameter(title: "Быстрая кнопка", default: .mute) var quick: Favorite
+    @Parameter(title: "Круглая кнопка под часами", default: .louder) var circle: RoundAction
     @Parameter(title: "Оформление главного экрана", default: .coral) var finish: Finish
     @Parameter(title: "Открывать пульт при нажатии", default: false) var open: Bool
 }

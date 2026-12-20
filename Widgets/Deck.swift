@@ -5,7 +5,7 @@ import SwiftUI
 enum Key: Int {
     case quieter = 25, louder = 24, mute = 164, play = 85, rewind = 89, forward = 90
     case home = 3, back = 4, up = 19, down = 20, left = 21, right = 22, ok = 23
-    case dim = 220, brighten = 221
+    case previous = 88, next = 87, captions = 175, audio = 222, settings = 176, menu = 82
     var description: (String, String) {
         switch self {
         case .quieter: return ("minus","Тише")
@@ -21,8 +21,12 @@ enum Key: Int {
         case .left: return ("chevron.left","Влево")
         case .right: return ("chevron.right","Вправо")
         case .ok: return ("checkmark","Выбрать")
-        case .dim: return ("sun.min.fill","Темнее")
-        case .brighten: return ("sun.max.fill","Ярче")
+        case .previous: return ("backward.end.fill","Предыдущий трек")
+        case .next: return ("forward.end.fill","Следующий трек")
+        case .captions: return ("captions.bubble.fill","Субтитры")
+        case .audio: return ("waveform","Аудиодорожка")
+        case .settings: return ("gearshape.fill","Настройки ТВ")
+        case .menu: return ("line.3.horizontal","Меню")
         }
     }
 }
@@ -32,12 +36,20 @@ struct Deck: View {
     let layout: Layout
     let config: Settings
     @Environment(\.widgetRenderingMode) private var rendering
+    @Environment(\.widgetFamily) private var family
     var color: Color { config.finish.tint }
-    var lock: Bool { layout == .lock }
+    var lock: Bool { family == .accessoryRectangular || family == .accessoryCircular }
     var plain: Bool { lock || rendering != .fullColor }
     var ink: Color { plain ? .primary : .white }
     var quick: Key { config.quick.key }
-    var gap: CGFloat { lock ? 4 : 7 }
+    var gap: CGFloat { lock ? 3 : 7 }
+    var circle: Key {
+        switch config.circle {
+        case .quieter: return .quieter
+        case .louder: return .louder
+        case .favorite: return quick
+        }
+    }
     func key(_ key: Key, hot: Bool = false) -> some View {
         let n = key == .quieter || key == .louder ? config.step.count : 1
         let label = Image(systemName: key.description.0)
@@ -49,7 +61,9 @@ struct Deck: View {
                         in: RoundedRectangle(cornerRadius: lock ? 12 : 16, style: .continuous))
             .contentShape(Rectangle())
         return Group {
-            if config.open {
+            if config.open && family == .accessoryCircular {
+                label.widgetURL(URL(string:"kadrhandset://key/\(key.rawValue)/\(n)"))
+            } else if config.open {
                 Link(destination: URL(string:"kadrhandset://key/\(key.rawValue)/\(n)")!) { label }
             } else {
                 Button(intent: RemotePress(key.rawValue,n)) { label }.buttonStyle(.plain)
@@ -75,24 +89,36 @@ struct Deck: View {
     }
     var body: some View {
         VStack(spacing: gap) {
-            switch layout {
-            case .lock:
-                row([.quieter,quick,.louder],accent:quick)
-            case .sound:
-                heading("Звук")
+            switch family {
+            case .accessoryCircular:
+                key(circle,hot:true)
+            case .accessoryRectangular:
+                if layout == .movie {
+                    row([.quieter,.rewind,.forward,.louder])
+                } else if layout == .full {
+                    row([.quieter,.back,.home,.louder])
+                } else {
+                    row([.quieter,quick,quick == .play ? .mute : .play,.louder],accent:quick)
+                }
+            case .systemSmall:
+                heading(layout == .movie ? "Кино" : "Пульт")
                 row([.quieter,.louder])
-                key(quick,hot:true)
-            case .movie:
-                heading("Кинопульт")
-                row([.rewind,.play,.forward],accent:.play)
-                row([.quieter,quick == .play ? .mute : quick,.louder],accent:quick == .play ? nil : quick)
-            case .full:
+                row([quick, quick == .play ? .mute : .play],accent:quick)
+            case .systemMedium:
+                heading(layout == .full ? "Навигация" : "Кинопульт")
+                if layout == .full {
+                    row([.left,.up,.ok,.down,.right],accent:.ok)
+                } else {
+                    row([.previous,.rewind,.play,.forward,.next],accent:.play)
+                }
+                row([.quieter,quick == .back ? .mute : .back,quick,quick == .home ? .settings : .home,.louder],accent:quick)
+            default:
                 heading("Пульт")
-                row([quick == .back ? .mute : .back,.up,quick == .home ? .mute : .home])
+                row([.back,.up,.home])
                 row([.left,.ok,.right],accent:.ok)
-                row([.dim,.down,.brighten])
-                row([.rewind,quick == .play ? .mute : .play,.forward])
-                row([.quieter,quick,.louder],accent:quick)
+                row([.menu,.down,.settings])
+                row([.previous,.rewind,.play,.forward,.next],accent:.play)
+                row([.quieter,quick == .captions ? .mute : .captions,quick,quick == .audio ? .settings : .audio,.louder],accent:quick)
             }
         }
         .padding(.horizontal, lock ? 1 : 14)
@@ -109,34 +135,34 @@ struct Deck: View {
 }
 
 @MainActor
-private func panel(_ layout: Layout, _ family: WidgetFamily, _ name: LocalizedStringKey,
+private func panel(_ layout: Layout, _ families: [WidgetFamily], _ name: LocalizedStringKey,
                    _ hint: LocalizedStringKey) -> some WidgetConfiguration {
     AppIntentConfiguration(kind:"Kadr." + layout.rawValue, intent:Settings.self, provider:Provider()) { entry in
         Deck(layout:layout,config:entry.config)
     }
     .configurationDisplayName(name)
     .description(hint)
-    .supportedFamilies([family])
+    .supportedFamilies(families)
     .contentMarginsDisabled()
 }
 struct LockPanel: Widget {
     var body: some WidgetConfiguration {
-        panel(.lock,.accessoryRectangular,"Звук на экране блокировки","Тише, быстрая кнопка и громче.")
+        panel(.lock,[.accessoryCircular,.accessoryRectangular],"Пульт под часами","Круглая кнопка на выбор или ряд с громкостью и паузой.")
     }
 }
 struct SoundPanel: Widget {
     var body: some WidgetConfiguration {
-        panel(.sound,.systemSmall,"Звук","Громкость телевизора и любимая кнопка.")
+        panel(.sound,[.systemSmall,.systemMedium,.systemLarge],"Пульт ТВ","Громкость, плеер и навигация. Выберите размер.")
     }
 }
 struct MoviePanel: Widget {
     var body: some WidgetConfiguration {
-        panel(.movie,.systemMedium,"Кинопульт","Громкость, пауза и перемотка.")
+        panel(.movie,[.systemMedium,.systemSmall,.systemLarge,.accessoryRectangular],"Кинопульт","Громкость, пауза и перемотка.")
     }
 }
 struct FullPanel: Widget {
     var body: some WidgetConfiguration {
-        panel(.full,.systemLarge,"Пульт","Стрелки, выбор, яркость, воспроизведение и громкость.")
+        panel(.full,[.systemLarge,.systemMedium,.systemSmall,.accessoryRectangular],"Навигация","Стрелки, выбор, настройки ТВ и громкость.")
     }
 }
 @main
