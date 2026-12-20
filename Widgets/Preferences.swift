@@ -62,7 +62,16 @@ enum Density: String, AppEnum {
         .spacious: "Крупнее", .compact: "Больше команд"
     ]
 }
+enum LockKeys: String, AppEnum {
+    case sound, transport, cinema, full
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Под часами"
+    static var caseDisplayRepresentations: [LockKeys: DisplayRepresentation] = [
+        .sound: "А · Громкость и пауза", .transport: "Б · Перемотка и возврат",
+        .cinema: "Кино · 6 кнопок", .full: "Пульт · 8 кнопок"
+    ]
+}
 struct Settings: WidgetConfigurationIntent {
+    @Parameter(title: "Под часами", default: .sound) var lockKeys: LockKeys
     @Parameter(title: "На экране «Домой»", default: .spacious) var density: Density
     static var title: LocalizedStringResource = "Настроить пульт"
     @Parameter(title: "Шаг громкости", default: .one) var step: Increment

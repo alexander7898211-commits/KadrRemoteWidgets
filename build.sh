@@ -12,7 +12,7 @@ xcodebuild -project Widgets.xcodeproj -alltargets -configuration Release -sdk ip
     ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CONFIGURATION_BUILD_DIR="$PWD/out" CODE_SIGNING_ALLOWED=NO build
 mkdir -p package
 ls -R out/*.app out/*.appex
-for bundle in KadrRemoteTV.app KadrWidgets.appex; do
+for bundle in KadrRemoteTV.app KadrControls.appex; do
   test -s "out/$bundle/Metadata.appintents/extract.actionsdata"
   plutil -p "out/$bundle/Info.plist"
   cp -R "out/$bundle" package/

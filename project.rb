@@ -8,12 +8,12 @@ def setup(project, name, kind, id, files)
     s['PRODUCT_BUNDLE_IDENTIFIER'] = id
     s['TARGETED_DEVICE_FAMILY'] = '1'
     s['SWIFT_VERSION'] = '5.0'
-    s['MARKETING_VERSION'] = '1.6.1'
-    s['CURRENT_PROJECT_VERSION'] = '10'
+    s['MARKETING_VERSION'] = '1.7.0'
+    s['CURRENT_PROJECT_VERSION'] = '11'
     s['CODE_SIGNING_ALLOWED'] = 'NO'
     s['GENERATE_INFOPLIST_FILE'] = 'YES'
     s['SWIFT_EMIT_LOC_STRINGS'] = 'YES'
-    s['SWIFT_ACTIVE_COMPILATION_CONDITIONS'] = '$(inherited)' + (kind == :application ? ' HOST' : '') + (ENV['TARGETS'] == '1' ? ' HAS_TARGETS' : '')
+    s['SWIFT_ACTIVE_COMPILATION_CONDITIONS'] = '$(inherited)' + (kind == :application ? ' HOST' : '') + (ENV['SIM_TEST'] ? ' SIM_TEST' : '')
     s['OTHER_LDFLAGS'] = ['$(inherited)', '-Wl,-no_adhoc_codesign']
     s['LD_RUNPATH_SEARCH_PATHS'] = ['$(inherited)', '@executable_path/Frameworks','@executable_path/../../Frameworks']
     if kind == :application
@@ -35,8 +35,8 @@ def setup(project, name, kind, id, files)
 end
 base = 'app.kadr.personal.remote'
 simulation = ENV['SIM_TEST']
-host = setup(project,'KadrRemoteTV',:application,base,simulation ? ['Simulator/TestApp.swift'] : ['Host/main.swift','Shared/Press.swift'])
-ext = setup(project,'KadrWidgets',:app_extension,base+'.widgets',Dir['Widgets/*.swift']+['Shared/Press.swift'])
+host = setup(project,'KadrRemoteTV',:application,base,simulation ? ['Simulator/TestApp.swift','Shared/Press.swift'] : ['Host/main.swift','Shared/Press.swift'])
+ext = setup(project,'KadrControls',:app_extension,base+'.controls',Dir['Widgets/*.swift']+['Shared/Press.swift'])
 if simulation
   host.add_dependency(ext)
   phase = host.new_copy_files_build_phase('Embed App Extensions')

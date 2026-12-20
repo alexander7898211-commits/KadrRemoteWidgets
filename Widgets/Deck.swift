@@ -31,9 +31,7 @@ enum Key: Int {
     }
 }
 
-enum Layout: String { case lock, sound, movie, full, main }
 struct Deck: View {
-    let layout: Layout
     let config: Settings
     @Environment(\.widgetRenderingMode) private var rendering
     @Environment(\.widgetFamily) private var family
@@ -49,7 +47,7 @@ struct Deck: View {
         return false
     }
     var iconSize: CGFloat {
-        if lock { return layout == .lock || layout == .sound ? 21 : 16 }
+        if lock { return config.lockKeys == .sound || config.lockKeys == .transport ? 21 : 16 }
         if largePortrait { return 31 }
         if family == .systemSmall { return compact ? 21 : 25 }
         return family == .systemLarge ? 27 : 25
@@ -71,13 +69,10 @@ struct Deck: View {
             .background(hot && !plain ? color : ink.opacity(hot ? 0.36 : (lock ? 0.21 : 0.13)),
                         in: RoundedRectangle(cornerRadius: lock ? 9 : 16, style: .continuous))
             .contentShape(Rectangle())
-        return Group {
-            if family == .accessoryCircular {
-                label.widgetURL(URL(string:"kadrhandset://key/\(key.rawValue)/\(n)"))
-            } else {
-                Link(destination: URL(string:"kadrhandset://key/\(key.rawValue)/\(n)")!) { label }
-            }
-        }
+        return Button(intent: RemotePress(key.rawValue, n)) { label }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
         .accessibilityLabel(Text(key.description.1))
     }
     func row(_ keys: [Key], accent: Key? = nil) -> some View {
@@ -101,11 +96,11 @@ struct Deck: View {
             case .accessoryCircular:
                 key(circle,hot:true)
             case .accessoryRectangular:
-                if layout == .sound {
+                if config.lockKeys == .transport {
                     row([.back,.rewind,.forward,.home])
-                } else if layout == .movie {
+                } else if config.lockKeys == .cinema {
                     six
-                } else if layout == .full {
+                } else if config.lockKeys == .full {
                     eight
                 } else {
                     row([.quieter,quick,quick == .play ? .mute : .play,.louder],accent:quick)
@@ -146,64 +141,19 @@ struct Deck: View {
     }
 }
 
-// Only the primary kind can occupy Home Screen space. Accessory layouts stay under the clock.
-struct MoviePanel: Widget {
-    var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind:"Kadr.Six.v2", intent:Settings.self, provider:Provider()) { snapshot in
-            Deck(layout:.movie,config:snapshot.config)
-        }.configurationDisplayName("Кино · 6 кнопок")
-         .description("Громкость, пауза, перемотка и быстрая кнопка.")
-         .supportedFamilies([.accessoryRectangular]).contentMarginsDisabled()
-    }
-}
-struct FullPanel: Widget {
-    var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind:"Kadr.Eight.v2", intent:Settings.self, provider:Provider()) { snapshot in
-            Deck(layout:.full,config:snapshot.config)
-        }.configurationDisplayName("Пульт · 8 кнопок")
-         .description("Звук, плеер, возврат и домашний экран.")
-         .supportedFamilies([.accessoryRectangular]).contentMarginsDisabled()
-    }
-}
-struct LockPanel: Widget {
-    var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind:"Kadr.lock", intent:Settings.self, provider:Provider()) { snapshot in
-            Deck(layout:.lock,config:snapshot.config)
-        }.configurationDisplayName("А · Громкость и пауза")
-         .description("Одна назначаемая кнопка или компактный ряд.")
-         .supportedFamilies([.accessoryCircular,.accessoryRectangular]).contentMarginsDisabled()
-    }
-}
-struct SoundPanel: Widget {
-    var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind:"Kadr.sound", intent:Settings.self, provider:Provider()) { snapshot in
-            Deck(layout:.sound,config:snapshot.config)
-        }.configurationDisplayName("Б · Перемотка и возврат")
-         .description("Под часами поставьте рядом с панелью А.")
-         .supportedFamilies([.accessoryRectangular]).contentMarginsDisabled()
-    }
-}
-struct NavigationPanel: Widget {
+// A single resizable widget is also the only candidate for the app icon menu.
+@main
+struct RemoteControls: Widget {
     private var sizes: [WidgetFamily] {
         var result: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
         if #available(iOS 27.0, *) { result.append(.systemExtraLargePortrait) }
-        return result
+        return result + [.accessoryCircular, .accessoryRectangular]
     }
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind:"Kadr.Home.v3", intent:Settings.self, provider:Provider()) { snapshot in
-            Deck(layout:.main,config:snapshot.config)
-        }.configurationDisplayName("Пульт ТВ · все размеры")
-         .description("Выберите размер. В настройках можно увеличить кнопки или добавить команды.")
+        AppIntentConfiguration(kind:"Kadr.InteractiveControls.v1", intent:Settings.self, provider:Provider()) { snapshot in
+            Deck(config:snapshot.config)
+        }.configurationDisplayName("Пульт ТВ · прямое управление")
+         .description("Кнопки отправляют команды по Wi-Fi. Выберите раскладку в настройках виджета.")
          .supportedFamilies(sizes).contentMarginsDisabled()
-    }
-}
-@main
-struct RemoteWidgets: WidgetBundle {
-    var body: some Widget {
-        NavigationPanel()
-        LockPanel()
-        SoundPanel()
-        FullPanel()
-        MoviePanel()
     }
 }

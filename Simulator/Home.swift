@@ -25,10 +25,26 @@ final class Home: XCTestCase {
         icon.press(forDuration: 1.4)
         sleep(2)
         shot("resize-options")
-        let items = board.descendants(matching: .any).allElementsBoundByIndex
-        for item in items where [.button,.menuItem,.radioButton].contains(item.elementType) {
-            print("CHECK: \(item.label) enabled=\(item.isEnabled) \(item.frame)")
+        let labels = ["App icon", "Small widget", "Medium-sized widget", "Large widget", "Extra Large Portrait widget"]
+        let items = board.descendants(matching: .any)
+        for label in labels {
+            let item = items.matching(NSPredicate(format: "label == %@",label)).firstMatch
+            guard item.waitForExistence(timeout: 12) else { XCTFail("Missing " + label); return }
+            print("CHECK:", label, "enabled",item.isEnabled)
+            XCTAssertTrue(item.isEnabled)
         }
-        XCTAssertFalse(board.menus.allElementsBoundByIndex.isEmpty && board.buttons.count == 0)
+        let small = items.matching(NSPredicate(format:"label == %@",labels[1])).firstMatch
+        small.tap()
+        sleep(5)
+        shot("small-widget")
+        let plus = items.matching(NSPredicate(format:"label == %@", "Громче")).firstMatch
+        guard plus.waitForExistence(timeout: 25) else { XCTFail("Missing volume button"); return }
+        plus.tap()
+        sleep(4)
+        shot("after-volume")
+        XCTAssertNotEqual(app.state, .runningForeground)
+        print("CHECK: after press", app.state.rawValue)
+        app.activate()
+        XCTAssertTrue(app.staticTexts["Test key 24"].waitForExistence(timeout: 20))
     }
 }
