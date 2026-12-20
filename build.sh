@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euxo pipefail
-export DEVELOPER_DIR="$(ls -d /Applications/Xcode_*.app | grep -E 'Xcode_[0-9]+(\.[0-9]+)*\.app' | sort -V | tail -1)/Contents/Developer"
+xcode-select -p
 xcodebuild -version
-if [ "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" -ge 27 ]; then export TARGETS=1; fi
+test "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" -ge 27
 mkdir -p link
 xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0 -dynamiclib Stub/Stub.m \
   -install_name '@rpath/RemoteCore.framework/RemoteCore' -o link/libRemoteCore.dylib

@@ -31,7 +31,7 @@ enum Key: Int {
     }
 }
 
-enum Layout: String { case lock, sound, movie, full }
+enum Layout: String { case lock, sound, movie, full, main }
 struct Deck: View {
     let layout: Layout
     let config: Settings
@@ -42,7 +42,17 @@ struct Deck: View {
     var plain: Bool { lock || rendering != .fullColor }
     var ink: Color { plain ? .primary : .white }
     var quick: Key { config.quick.key }
-    var gap: CGFloat { lock ? 3 : 7 }
+    var gap: CGFloat { lock ? 2 : 5 }
+    var largePortrait: Bool {
+        if #available(iOS 27.0, *) { return family == .systemExtraLargePortrait }
+        return false
+    }
+    var iconSize: CGFloat {
+        if lock { return layout == .lock || layout == .sound ? 21 : 16 }
+        if largePortrait { return 31 }
+        if family == .systemSmall { return layout == .movie ? 21 : 25 }
+        return family == .systemLarge ? 27 : 25
+    }
     var circle: Key {
         switch config.circle {
         case .quieter: return .quieter
@@ -54,10 +64,10 @@ struct Deck: View {
         let n = key == .quieter || key == .louder ? config.step.count : 1
         let label = Image(systemName: key.description.0)
             .symbolRenderingMode(.monochrome)
-            .font(.system(size: lock ? (layout == .lock ? 17 : 14) : 19, weight: .semibold))
+            .font(.system(size: iconSize, weight: .bold))
             .foregroundStyle(hot && !plain ? Color.black : ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(hot && !plain ? color : ink.opacity(hot ? 0.26 : 0.105),
+            .background(hot && !plain ? color : ink.opacity(hot ? 0.36 : (lock ? 0.21 : 0.13)),
                         in: RoundedRectangle(cornerRadius: lock ? 9 : 16, style: .continuous))
             .contentShape(Rectangle())
         return Group {
@@ -76,15 +86,6 @@ struct Deck: View {
             }
         }
     }
-    func heading(_ title: String) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName:"tv.fill").foregroundStyle(plain ? ink : color).widgetAccentable()
-            Text(title).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.7)
-            Spacer(minLength: 0)
-            if config.step.count > 1 { Text("×\(config.step.count)").foregroundStyle(ink.opacity(0.72)) }
-        }
-        .font(.system(size: 13, weight:.medium, design:.rounded)).foregroundStyle(ink)
-    }
     @ViewBuilder private var six: some View {
         row([.rewind,.play,.forward],accent:.play)
         row([.quieter,quick == .play ? .mute : quick,.louder],accent:quick)
@@ -99,36 +100,35 @@ struct Deck: View {
             case .accessoryCircular:
                 key(circle,hot:true)
             case .accessoryRectangular:
-                if layout == .movie {
+                if layout == .sound {
+                    row([.back,.rewind,.forward,.home])
+                } else if layout == .movie {
                     six
                 } else if layout == .full {
                     eight
                 } else {
                     row([.quieter,quick,quick == .play ? .mute : .play,.louder],accent:quick)
                 }
-            case .systemSmall, .systemMedium:
+            case .systemSmall:
                 if layout == .movie {
-                    heading("Кино · 6")
                     six
-                } else if layout == .full {
-                    heading("Пульт · 8")
-                    eight
                 } else {
-                    heading("Звук")
                     row([.quieter,.louder])
                     row([quick, quick == .play ? .mute : .play],accent:quick)
                 }
+            case .systemMedium:
+                if layout == .full { eight } else { six }
             default:
-                heading("Пульт")
                 row([.back,.up,.home])
                 row([.left,.ok,.right],accent:.ok)
                 row([.menu,.down,.settings])
-                row([.previous,.rewind,.play,.forward,.next],accent:.play)
-                row([.quieter,quick == .captions ? .mute : .captions,quick,quick == .audio ? .settings : .audio,.louder],accent:quick)
+                if largePortrait { row([.previous,.captions,.audio,.next]) }
+                row([.rewind,.play,.forward],accent:.play)
+                row([.quieter,quick == .play ? .mute : quick,.louder],accent:quick)
             }
         }
-        .padding(.horizontal, lock ? 1 : 14)
-        .padding(.vertical, lock ? 1 : 13)
+        .padding(.horizontal, lock ? 0 : 9)
+        .padding(.vertical, lock ? 0 : 9)
         .containerBackground(for: .widget) {
             if !lock {
                 ZStack {
@@ -163,7 +163,7 @@ struct LockPanel: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind:"Kadr.lock", intent:Settings.self, provider:Provider()) { snapshot in
             Deck(layout:.lock,config:snapshot.config)
-        }.configurationDisplayName("Пульт · 1 или 4 кнопки")
+        }.configurationDisplayName("А · Громкость и пауза")
          .description("Одна назначаемая кнопка или компактный ряд.")
          .supportedFamilies([.accessoryCircular,.accessoryRectangular]).contentMarginsDisabled()
     }
@@ -172,27 +172,32 @@ struct SoundPanel: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind:"Kadr.sound", intent:Settings.self, provider:Provider()) { snapshot in
             Deck(layout:.sound,config:snapshot.config)
-        }.configurationDisplayName("Громкость")
-         .description("Громкость и пауза. Увеличьте для полной навигации.")
-         .supportedFamilies([.systemSmall,.systemMedium,.systemLarge]).contentMarginsDisabled()
+        }.configurationDisplayName("Б · Перемотка и возврат")
+         .description("Под часами поставьте рядом с панелью А.")
+         .supportedFamilies([.systemSmall,.systemMedium,.systemLarge,.accessoryRectangular]).contentMarginsDisabled()
     }
 }
 struct NavigationPanel: Widget {
+    private var sizes: [WidgetFamily] {
+        var result: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+        if #available(iOS 27.0, *) { result.append(.systemExtraLargePortrait) }
+        return result
+    }
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind:"Kadr.Navigation.v2", intent:Settings.self, provider:Provider()) { snapshot in
-            Deck(layout:.full,config:snapshot.config)
-        }.configurationDisplayName("Большой пульт · 19 кнопок")
+            Deck(layout:.main,config:snapshot.config)
+        }.configurationDisplayName("Пульт ТВ · крупные кнопки")
          .description("Стрелки, выбор, меню, громкость и управление фильмом.")
-         .supportedFamilies([.systemLarge]).contentMarginsDisabled()
+         .supportedFamilies(sizes).contentMarginsDisabled()
     }
 }
 @main
 struct RemoteWidgets: WidgetBundle {
     var body: some Widget {
         NavigationPanel()
-        FullPanel()
-        MoviePanel()
         LockPanel()
         SoundPanel()
+        FullPanel()
+        MoviePanel()
     }
 }
